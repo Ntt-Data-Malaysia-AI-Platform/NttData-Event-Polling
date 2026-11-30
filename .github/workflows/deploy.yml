@@ -25,20 +25,24 @@ jobs:
           cache: npm
       - name: Check Supabase settings are configured
         env:
-          SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          SUPABASE_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          # Either a repository variable or a secret with these names works.
+          SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL }}
+          SUPABASE_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || secrets.VITE_SUPABASE_ANON_KEY }}
         run: |
-          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_KEY" ]; then
-            echo "::error title=Missing Supabase variables::Add repository variables VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY under Settings > Secrets and variables > Actions > Variables, then re-run this workflow."
+          missing=""
+          [ -z "$SUPABASE_URL" ] && missing="$missing VITE_SUPABASE_URL"
+          [ -z "$SUPABASE_KEY" ] && missing="$missing VITE_SUPABASE_ANON_KEY"
+          if [ -n "$missing" ]; then
+            echo "::error title=Missing Supabase settings::Not found:$missing. Add them under Settings > Secrets and variables > Actions (Variables tab; names must match exactly), then re-run this workflow."
             exit 1
           fi
+          echo "Supabase settings found."
       - run: npm ci
       - run: npm run build
         env:
-          # Add these under Settings > Secrets and variables > Actions > Variables.
           # (The anon key is public by design; security comes from RLS + RPCs.)
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || secrets.VITE_SUPABASE_ANON_KEY }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
