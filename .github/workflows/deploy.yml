@@ -23,26 +23,15 @@ jobs:
         with:
           node-version: 20
           cache: npm
-      - name: Check Supabase settings are configured
-        env:
-          # Either a repository variable or a secret with these names works.
-          SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL }}
-          SUPABASE_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || secrets.VITE_SUPABASE_ANON_KEY }}
-        run: |
-          missing=""
-          [ -z "$SUPABASE_URL" ] && missing="$missing VITE_SUPABASE_URL"
-          [ -z "$SUPABASE_KEY" ] && missing="$missing VITE_SUPABASE_ANON_KEY"
-          if [ -n "$missing" ]; then
-            echo "::error title=Missing Supabase settings::Not found:$missing. Add them under Settings > Secrets and variables > Actions (Variables tab; names must match exactly), then re-run this workflow."
-            exit 1
-          fi
-          echo "Supabase settings found."
       - run: npm ci
       - run: npm run build
         env:
-          # (The anon key is public by design; security comes from RLS + RPCs.)
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || secrets.VITE_SUPABASE_ANON_KEY }}
+          # The project URL and the *anon* key are public by design: they are shipped
+          # inside the website's JavaScript, and the database is protected by row level
+          # security and the RPC functions. A repository variable or secret with the same
+          # name overrides these defaults. NEVER put the service_role key here.
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL || 'https://visauxujljqcetrkysyv.supabase.co' }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || secrets.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZpc2F1eHVqbGpxY2V0cmt5c3l2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE4NDc0MDgsImV4cCI6MjA5NzQyMzQwOH0.ysCqG3RM5kkFAKJf6hk4mu9Z6YuwyTc9MBMiR_npUk4' }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
