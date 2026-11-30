@@ -73,10 +73,26 @@ export interface AudienceQuestion {
   has_voted: boolean;
   results_visible: boolean;
   results: Results | null;
+  /** This is the last (non-archived) question of the event. */
+  is_last?: boolean;
+  total_questions?: number;
+}
+
+export interface RecapItem {
+  number: number;
+  question_text: string;
+  answers: { option_text: string; idx: number }[];
 }
 
 export interface AudienceState {
   event: { id: string; event_name: string; description: string | null; status: EventStatus };
   server_time: string;
   question: AudienceQuestion | null;
+  /** The attendee, when the event collects details (name is null for anonymous events). */
+  me?: { name: string | null } | null;
+  /** True once the attendee has answered the last question. */
+  completed?: boolean;
+  total_questions?: number;
+  /** The attendee's own answers; only present once completed. */
+  recap?: RecapItem[] | null;
 }

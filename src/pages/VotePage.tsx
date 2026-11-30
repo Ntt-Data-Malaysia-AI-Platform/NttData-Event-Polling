@@ -7,6 +7,7 @@ import { ON_OPTION, optionColor } from '../lib/palette';
 import { formatClock, useCountdown } from '../lib/hooks';
 import type { AudienceState } from '../lib/types';
 import { ResultBars } from '../components/ResultBars';
+import CompletionScreen from '../components/CompletionScreen';
 import { BrandLockup, ErrorBanner, FullPageSpinner, Spinner } from '../components/ui';
 
 type Phase = 'loading' | 'fatal' | 'join' | 'waiting' | 'ready';
@@ -132,6 +133,15 @@ export default function VotePage() {
 
   const q = state?.question ?? null;
   const left = useCountdown(q?.voting_open ? q.voting_ends_at : null, skew);
+
+  // Finished: the attendee has answered the last question. If the organizer restarts the poll
+  // (a non-last question becomes active) the normal question view takes over again.
+  const completed = Boolean(state?.completed) && (q === null || q.is_last === true);
+  const [celebrate, setCelebrate] = useState(false);
+  useEffect(() => {
+    if (!completed) setCelebrate(false);
+    else if (justVoted) setCelebrate(true); // confetti only right after submitting, not on every reload
+  }, [completed, justVoted]);
 
   // Reset selection when the question changes.
   useEffect(() => {
@@ -276,6 +286,21 @@ export default function VotePage() {
           <Lock className="mx-auto mb-3 h-8 w-8 text-slate-400" />
           This event has ended. Thank you for participating!
         </div>
+      </Shell>
+    );
+  }
+
+  if (completed) {
+    return (
+      <Shell>
+        <CompletionScreen
+          eventName={ev.event_name}
+          name={state?.me?.name ?? null}
+          total={state?.total_questions ?? q?.total_questions ?? 0}
+          recap={state?.recap ?? []}
+          results={q?.results_visible ? q.results : null}
+          celebrate={celebrate}
+        />
       </Shell>
     );
   }

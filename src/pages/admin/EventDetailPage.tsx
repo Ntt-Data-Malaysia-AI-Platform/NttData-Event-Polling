@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   Archive, ArrowLeft, BarChart3, Copy, Download, Eye, EyeOff, MonitorPlay, Pencil, Play, Plus, QrCode,
-  RotateCcw, Square, Trash2, Users, Lock, Check, FileSpreadsheet, Radio,
+  RotateCcw, Square, Trash2, Users, Lock, Check, FileSpreadsheet, Radio, User, Mail, Phone,
 } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { Bar, BarChart, Cell, ResponsiveContainer, XAxis, YAxis, Tooltip } from 'recharts';
@@ -162,6 +162,14 @@ export default function EventDetailPage() {
       {tab === 'questions' && (
         <div className="space-y-4">
           {!live && <div className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">The event is {event.status}. Set it to <strong>Live</strong> so the audience can join and vote.</div>}
+          <AttendeeFieldsCard
+            event={event}
+            busy={busy}
+            onToggle={() => void run(() => supabase.rpc('admin_save_event', {
+              p_id: eventId, p_name: event.event_name, p_description: event.description, p_date: event.event_date,
+              p_status: event.status, p_access_code: null, p_clear_access_code: false, p_collect_details: !event.collect_details,
+            }))}
+          />
           <div className="flex flex-wrap items-center gap-3">
             <button className="btn-primary" disabled={questions.length >= MAX_QUESTIONS} onClick={() => setEditingQ('new')}><Plus className="h-4 w-4" /> Add question</button>
             <span className={`rounded-full border px-3 py-1 text-sm font-bold ${questions.length >= MAX_QUESTIONS ? 'border-gold-400 bg-gold-500/20 text-gold-300' : 'border-glow/40 text-sky-200'}`}>
@@ -208,6 +216,56 @@ export default function EventDetailPage() {
         />
       )}
     </div>
+  );
+}
+
+/** The default details every attendee gives before the first question. */
+function AttendeeFieldsCard({ event, busy, onToggle }: { event: EventRow; busy: boolean; onToggle: () => void }) {
+  const on = event.collect_details;
+  const fields = [
+    { icon: User, label: 'Name', hint: 'Full name', required: true },
+    { icon: Mail, label: 'Email address', hint: 'One registration per email', required: true },
+    { icon: Phone, label: 'Phone number', hint: 'Attendees may leave this blank', required: false },
+  ];
+  return (
+    <section className="card p-4" aria-label="Default attendee details">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-base font-extrabold">Default attendee details</h2>
+          <p className="text-sm text-navy-800/80">
+            {on ? 'Asked once, before Q1, for every attendee.' : 'Turned off: attendees vote anonymously.'}
+          </p>
+        </div>
+        <button
+          role="switch"
+          aria-checked={on}
+          aria-label="Ask attendees for their details"
+          disabled={busy}
+          onClick={onToggle}
+          className={`relative h-7 w-12 shrink-0 rounded-full border-2 transition ${on ? 'border-gold-500 bg-gold-500' : 'border-navy-800/30 bg-slate-200'} disabled:opacity-60`}
+        >
+          <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? 'left-[22px]' : 'left-0.5'}`} />
+        </button>
+      </div>
+      <ol className={`mt-3 grid gap-2 sm:grid-cols-3 ${on ? '' : 'opacity-45'}`}>
+        {fields.map((f, i) => (
+          <li key={f.label} className="flex items-center gap-3 rounded-xl border border-gold-400/50 bg-white px-3 py-2.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gold-500 text-navy-900">
+              <f.icon className="h-4 w-4" />
+            </span>
+            <span className="min-w-0">
+              <span className="flex items-center gap-2 text-sm font-bold">
+                <span className="text-navy-800/50">{i + 1}.</span> {f.label}
+                <span className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide ${f.required ? 'bg-navy-900 text-white' : 'bg-slate-200 text-slate-600'}`}>
+                  {f.required ? 'Required' : 'Optional'}
+                </span>
+              </span>
+              <span className="block truncate text-xs text-navy-800/70">{f.hint}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 

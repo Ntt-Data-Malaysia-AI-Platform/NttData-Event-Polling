@@ -142,6 +142,37 @@
   animation: shimmer 2.6s ease-in-out infinite;
 }
 
+/* One-shot celebration used on the completion screen. */
+@keyframes confetti-fall {
+  0% { transform: translate3d(0, -12vh, 0) rotate(0deg); opacity: 0; }
+  8% { opacity: 1; }
+  100% { transform: translate3d(var(--dx, 0px), 82vh, 0) rotate(var(--rot, 540deg)); opacity: 0; }
+}
+.confetti-piece {
+  position: absolute;
+  top: 0;
+  width: 9px;
+  height: 14px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: confetti-fall var(--dur, 3.4s) cubic-bezier(0.25, 0.6, 0.35, 1) var(--delay, 0s) 1 forwards;
+}
+
+/* Check mark that draws itself. */
+@keyframes draw-stroke {
+  to { stroke-dashoffset: 0; }
+}
+.draw-ring { stroke-dasharray: 289; stroke-dashoffset: 289; animation: draw-stroke 0.9s ease-out 0.1s forwards; }
+.draw-check { stroke-dasharray: 60; stroke-dashoffset: 60; animation: draw-stroke 0.5s ease-out 0.85s forwards; }
+
+@keyframes glow-pulse {
+  0%, 100% { box-shadow: 0 0 28px rgba(247, 179, 43, 0.35); }
+  50% { box-shadow: 0 0 52px rgba(247, 179, 43, 0.6); }
+}
+.animate-glow-pulse { animation: glow-pulse 2.8s ease-in-out infinite; }
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-fade-up, .animate-float-slow, .animate-pop, .shimmer::after { animation: none; }
+  .animate-fade-up, .animate-float-slow, .animate-pop, .shimmer::after, .animate-glow-pulse { animation: none; }
+  .confetti-piece { display: none; }
+  .draw-ring, .draw-check { animation: none; stroke-dashoffset: 0; }
 }
