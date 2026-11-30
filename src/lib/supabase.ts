@@ -30,6 +30,11 @@ const ERROR_MESSAGES: Record<string, string> = {
   invalid_max_selections: 'Maximum selections must be between 2 and the number of options.',
   question_archived: 'Archived questions cannot be activated.',
   access_code_too_short: 'The access code must be at least 4 characters.',
+  details_required: 'Please enter your name and email to join.',
+  invalid_name: 'Please enter your full name (2–100 characters).',
+  invalid_email: 'Please enter a valid email address.',
+  invalid_phone: 'Phone number can only contain digits, spaces, + - ( ) and be 6–20 characters.',
+  max_questions_reached: 'An event can have at most 10 questions. Delete one to add another.',
 };
 
 /** Turns a Supabase/Postgres error into a friendly message. */

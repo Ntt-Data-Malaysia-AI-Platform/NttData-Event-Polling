@@ -16,7 +16,7 @@ export default function EventsPage() {
   const load = useCallback(async () => {
     const { data, error: err } = await supabase
       .from('events')
-      .select('id,event_name,description,event_date,status,access_code_required,created_at')
+      .select('id,event_name,description,event_date,status,access_code_required,collect_details,created_at')
       .order('event_date', { ascending: false, nullsFirst: true })
       .order('created_at', { ascending: false });
     if (err) setError(errorMessage(err));

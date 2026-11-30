@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../lib/auth';
-import { BrandBadge, ErrorBanner, FullPageSpinner, Logo, Spinner } from '../../components/ui';
+import { BrandLockup, ErrorBanner, FullPageSpinner, Spinner } from '../../components/ui';
 
 export default function LoginPage() {
   const { session, loading, signIn } = useAuth();
@@ -25,12 +25,15 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
+    <div className="flex min-h-screen flex-col">
+      <header className="px-5 py-4 sm:px-8 sm:py-5">
+        <BrandLockup />
+      </header>
+      <div className="flex flex-1 items-center justify-center p-4 pb-16">
       <form onSubmit={submit} className="card w-full max-w-sm space-y-4 p-6">
-        <div className="flex flex-col items-center gap-3 text-center">
-          <BrandBadge className="h-9" />
-          <Logo />
-          <p className="text-sm text-navy-800/80">Organizer sign in</p>
+        <div className="text-center">
+          <h1 className="text-xl font-extrabold">Organizer sign in</h1>
+          <p className="mt-1 text-sm text-navy-800/80">Sign in to manage events and run live polls.</p>
         </div>
         <ErrorBanner message={error} />
         <div>
@@ -45,6 +48,7 @@ export default function LoginPage() {
           {busy && <Spinner className="h-4 w-4" />} Sign in
         </button>
       </form>
+      </div>
     </div>
   );
 }

@@ -18,6 +18,7 @@ export default function EventForm({
   const [status, setStatus] = useState<EventStatus>(event?.status ?? 'draft');
   const [code, setCode] = useState('');
   const [clearCode, setClearCode] = useState(false);
+  const [collectDetails, setCollectDetails] = useState(event?.collect_details ?? true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -33,6 +34,7 @@ export default function EventForm({
       p_status: status,
       p_access_code: code || null,
       p_clear_access_code: clearCode,
+      p_collect_details: collectDetails,
     });
     setBusy(false);
     if (err) setError(errorMessage(err));
@@ -88,6 +90,13 @@ export default function EventForm({
             </label>
           )}
         </div>
+        <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-gold-400/60 bg-white p-3">
+          <input type="checkbox" className="mt-1 h-4 w-4" checked={collectDetails} onChange={(e) => setCollectDetails(e.target.checked)} />
+          <span className="text-sm">
+            <span className="font-bold text-navy-900">Ask attendees for their details</span>
+            <span className="block text-navy-800/80">Name and email are required, phone number is optional. Turn off for fully anonymous voting.</span>
+          </span>
+        </label>
         <div className="flex justify-end gap-2 pt-2">
           <button type="button" className="btn-secondary" onClick={onClose}>Cancel</button>
           <button className="btn-primary" disabled={busy}>

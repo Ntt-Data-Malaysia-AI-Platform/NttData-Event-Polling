@@ -16,7 +16,7 @@ Hash routing (`#/…`) is used so deep links work on GitHub Pages without server
 
 ### 1. Supabase
 1. Create a free project at supabase.com.
-2. **SQL Editor** → run, in order, [`20260101000000_livepulse_init.sql`](supabase/migrations/20260101000000_livepulse_init.sql) then [`20260102000000_run_flow.sql`](supabase/migrations/20260102000000_run_flow.sql) (the guided timer/results flow).
+2. **SQL Editor** → run, in order: [`20260101000000_livepulse_init.sql`](supabase/migrations/20260101000000_livepulse_init.sql), [`20260102000000_run_flow.sql`](supabase/migrations/20260102000000_run_flow.sql) (guided timer/results flow) and [`20260103000000_attendees_and_limits.sql`](supabase/migrations/20260103000000_attendees_and_limits.sql) (attendee name/email/phone and the 10-question limit).
 3. **Authentication → Providers**: keep Email enabled; turn **off** "Allow new users to sign up" (admins are invited by you).
 4. **Authentication → Users → Add user** to create your admin account.
 5. Promote it to admin (SQL Editor):
@@ -42,14 +42,17 @@ npm run dev
 
 ## Running an event
 1. **New event** → set status **Live** (add an optional access code; it's stored hashed, so note it down).
-2. Add questions (single or multiple choice). Each question has a voting timer — **30 seconds by default**, editable per question.
+2. Add questions (single or multiple choice), **up to 10 per event**. Each question has a voting timer — **30 seconds by default**, editable per question.
+   - By default attendees must give their **name and email** (phone is optional) before they can vote. Untick *Ask attendees for their details* in the event form for fully anonymous voting. An email can join an event only once; joining again with the same email on another phone re-attaches to the same person, so they cannot vote twice.
+   - Organizers can export the attendee list (and optionally each person's answers) as an extra Excel sheet.
 3. **QR & share** tab → show/download the QR code.
 4. Open **Presentation** on the big screen and press the full-screen button. It is a guided flow driven by one button (or **Space / →**):
    - **Start question N** → a simple screen: the question, its options, a 30-second countdown ring and a live "votes in" count. No percentages yet. Voting closes automatically at 0.
    - **Show results** (can be pressed early) → percentages, animated bars, a donut chart, winner, turnout. The audience phones show the same results.
    - **Next question** → starts the next question's timer. After the last one the button reads **Finish poll**.
 5. **Results** tab → per-question results, **CSV**, and **Export to Excel**: pick which questions (rows) and columns to include, and a layout (one row per answer option, or one row per question). Ended events live under **History**.
-6. The admin question cards still offer manual **Open voting / Close voting / Show results** controls for non-guided use.
+6. The admin **Live control** tab runs the same flow without the big screen: one click on **Start question** opens voting and starts the timer, **Show results** closes voting, **Next question** moves on. The question cards also keep manual **Open voting / Close voting / Show results** controls.
+7. Every answer option has its own colour (A blue, B gold, C teal, …), the same in bars, donut, summary and phone screens.
 
 ## How votes are secured
 - The browser only has the public anon key; every table is closed to `anon` by RLS. Admin access requires `profiles.role = 'admin'`.

@@ -105,15 +105,30 @@ export function ConfirmDialog({
   );
 }
 
-/** NTT DATA wordmark (the image already carries its own brand-blue background). */
-export function BrandBadge({ className = 'h-9' }: { className?: string }) {
+/**
+ * NTT DATA wordmark on a transparent background.
+ * tone="light" is the white logo for navy surfaces; tone="dark" is the NTT-blue logo for cream/white cards.
+ */
+export function BrandBadge({ className = 'h-9', tone = 'light' }: { className?: string; tone?: 'light' | 'dark' }) {
+  const file = tone === 'light' ? 'ntt-data-logo-white.png' : 'ntt-data-logo-blue.png';
   return (
     <img
-      src={`${import.meta.env.BASE_URL}ntt-data-logo.png`}
+      src={`${import.meta.env.BASE_URL}${file}`}
       alt="NTT DATA"
       draggable={false}
-      className={`w-auto shrink-0 select-none rounded-md shadow-sm ring-1 ring-white/20 ${className}`}
+      className={`w-auto shrink-0 select-none ${tone === 'light' ? 'drop-shadow-[0_2px_10px_rgba(0,0,0,0.35)]' : ''} ${className}`}
     />
+  );
+}
+
+/** NTT DATA logo, a divider and the LivePulse mark: the same lockup, top-left, on every screen. */
+export function BrandLockup({ className = '' }: { className?: string }) {
+  return (
+    <span className={`inline-flex items-center gap-3 ${className}`}>
+      <BrandBadge className="h-8 sm:h-9" />
+      <span aria-hidden className="h-7 w-px bg-white/30" />
+      <Logo light />
+    </span>
   );
 }
 

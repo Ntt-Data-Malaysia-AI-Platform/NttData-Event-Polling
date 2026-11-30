@@ -2,17 +2,18 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
-import { ArrowLeft, ArrowRight, BarChart3, Flag, Maximize2, Minimize2, PartyPopper, Play, RotateCcw, Trophy, Users } from 'lucide-react';
-import { errorMessage, supabase } from '../lib/supabase';
-import { audienceUrl, useCountdown, useLiveResults, useServerSkew } from '../lib/hooks';
+import { ArrowLeft, ArrowRight, BarChart3, FileSpreadsheet, Flag, ListChecks, Maximize2, Minimize2, PartyPopper, Play, RotateCcw, Trophy, Users } from 'lucide-react';
+import { supabase } from '../lib/supabase';
+import { audienceUrl } from '../lib/hooks';
+import { DEFAULT_SECONDS, usePollRunner } from '../lib/runner';
 import { useAuth } from '../lib/auth';
 import type { EventRow, QuestionWithOptions as QuestionRow, Results } from '../lib/types';
 import { ResultBars } from '../components/ResultBars';
+import OverallSummary from '../components/OverallSummary';
+import { ON_OPTION, optionColor } from '../lib/palette';
 import { BrandBadge, ErrorBanner, FullPageSpinner, Spinner } from '../components/ui';
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-const PALETTE = ['#58b0ff', '#8ea2ff', '#2dd4bf', '#f472b6', '#a5b4fc', '#7dd3fc', '#c4b5fd', '#94a3b8'];
-const DEFAULT_SECONDS = 30;
 
 /** Circular countdown: green, then amber, then red as time runs out. */
 function CountdownRing({ left, total, open }: { left: number | null; total: number; open: boolean }) {
@@ -49,13 +50,12 @@ function CountdownRing({ left, total, open }: { left: number | null; total: numb
 }
 
 function Donut({ results, multiple }: { results: Results; multiple: boolean }) {
-  const max = Math.max(0, ...results.options.map((o) => o.votes));
   const data = results.options.map((o, i) => ({
     name: `${LETTERS[i]}. ${o.option_text}`,
     letter: LETTERS[i],
     value: o.votes,
     percent: o.percent,
-    color: max > 0 && o.votes === max ? '#f7b32b' : PALETTE[i % PALETTE.length],
+    color: optionColor(i),
   }));
   const empty = data.every((d) => d.value === 0);
   return (
@@ -108,20 +108,27 @@ function Donut({ results, multiple }: { results: Results; multiple: boolean }) {
 export default function PresentationPage() {
   const { eventId = '' } = useParams();
   const { session, isAdmin, loading } = useAuth();
-  const skew = useServerSkew();
   const [event, setEvent] = useState<EventRow | null>(null);
   const [questions, setQuestions] = useState<QuestionRow[]>([]);
   const [fullscreen, setFullscreen] = useState(false);
   const [notFound, setNotFound] = useState(false);
-  const [finished, setFinished] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // "Finished" is remembered for this browser tab so a reload keeps showing the overall status.
+  const finishedKey = `livepulse.finished.${eventId}`;
+  const [finished, setFinishedState] = useState(() => {
+    try { return sessionStorage.getItem(finishedKey) === '1'; } catch { return false; }
+  });
+  const setFinished = (v: boolean) => {
+    setFinishedState(v);
+    try { if (v) sessionStorage.setItem(finishedKey, '1'); else sessionStorage.removeItem(finishedKey); } catch { /* storage unavailable */ }
+  };
+  const [showSummary, setShowSummary] = useState(false);
+  const [allResults, setAllResults] = useState<Record<string, Results>>({});
   const root = useRef<HTMLDivElement>(null);
 
   const loadEvent = useCallback(async () => {
     const { data } = await supabase
       .from('events')
-      .select('id,event_name,description,event_date,status,access_code_required,created_at')
+      .select('id,event_name,description,event_date,status,access_code_required,collect_details,created_at')
       .eq('id', eventId)
       .maybeSingle();
     if (!data) setNotFound(true);
@@ -149,31 +156,31 @@ export default function PresentationPage() {
     };
   }, [eventId, isAdmin, loadEvent, loadQuestions]);
 
-  const runnable = questions.filter((q) => q.status !== 'archived');
-  const active = questions.find((q) => q.is_active && q.status !== 'archived') ?? null;
-  const number = active ? questions.findIndex((q) => q.id === active.id) + 1 : 0;
-  const activeIdx = active ? runnable.findIndex((q) => q.id === active.id) : -1;
-  const nextQuestion = activeIdx >= 0 ? runnable[activeIdx + 1] ?? null : runnable[0] ?? null;
-  const phase: 'idle' | 'voting' | 'results' = !active ? 'idle' : active.results_visible && !active.voting_open ? 'results' : 'voting';
+  const { runnable, active, number, nextQuestion, phase, results, left, total, timeUp, busy, error, start, reveal, stop } = usePollRunner(questions, loadQuestions);
 
-  const { results } = useLiveResults(active?.id ?? null, 4000);
-  const left = useCountdown(active?.voting_open ? active.voting_ends_at : null, skew);
-  const total = active?.voting_duration_seconds ?? DEFAULT_SECONDS;
-  const timeUp = phase === 'voting' && (left === 0 || (active?.voting_open === false));
+  // Results for every question, used by the overall status screen (loaded whenever no question is active).
+  const runnableKey = runnable.map((q) => q.id).join(',');
+  useEffect(() => {
+    if (!isAdmin || phase !== 'idle' || runnable.length === 0) return;
+    let cancelled = false;
+    (async () => {
+      const entries = await Promise.all(
+        runnable.map(async (q) => {
+          const { data } = await supabase.rpc('get_question_results', { p_question_id: q.id });
+          return [q.id, data as Results | null] as const;
+        }),
+      );
+      if (!cancelled) setAllResults(Object.fromEntries(entries.filter((e): e is readonly [string, Results] => e[1] !== null)));
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAdmin, phase, runnableKey, finished, showSummary]);
+  const hasAnyVotes = Object.values(allResults).some((r) => r.respondents > 0);
 
-  async function act(fn: () => PromiseLike<{ error: unknown }>) {
-    setBusy(true);
-    setError(null);
-    const { error: err } = await fn();
-    if (err) setError(errorMessage(err));
-    await loadQuestions();
-    setBusy(false);
-  }
-
-  const start = (q: QuestionRow) => act(() => supabase.rpc('admin_start_question', { p_question_id: q.id, p_seconds: DEFAULT_SECONDS }));
-  const reveal = (q: QuestionRow) => act(() => supabase.rpc('admin_reveal_results', { p_question_id: q.id }));
   const finish = async (q: QuestionRow) => {
-    await act(() => supabase.rpc('admin_set_active', { p_question_id: q.id, p_active: false }));
+    await stop(q);
     setFinished(true);
   };
 
@@ -239,9 +246,12 @@ export default function PresentationPage() {
   return (
     <div
       ref={root}
-      className="min-h-screen overflow-y-auto bg-[#041437] bg-[radial-gradient(ellipse_at_top_right,#1b55c4_0%,#0b2a6b_40%,#041437_88%)] text-white"
+      className="relative min-h-screen overflow-y-auto overflow-x-hidden bg-[#041437] bg-[radial-gradient(ellipse_at_top_right,#1b55c4_0%,#0b2a6b_40%,#041437_88%)] text-white"
     >
-      <div className="mx-auto flex min-h-screen max-w-[1800px] flex-col px-6 py-6 sm:px-10 lg:px-16 lg:py-8">
+      {/* Slow floating glow orbs behind the content. */}
+      <div aria-hidden className="pointer-events-none absolute -left-40 top-1/4 h-[420px] w-[420px] animate-float-slow rounded-full bg-glow/20 blur-3xl" />
+      <div aria-hidden className="pointer-events-none absolute -right-32 bottom-10 h-[380px] w-[380px] animate-float-slow rounded-full bg-gold-500/15 blur-3xl [animation-delay:-6s]" />
+      <div className="relative mx-auto flex min-h-screen max-w-[1800px] flex-col px-6 py-6 sm:px-10 lg:px-16 lg:py-8">
         <header className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             {!fullscreen && (
@@ -258,13 +268,13 @@ export default function PresentationPage() {
           </button>
         </header>
 
-        <main className="flex flex-1 flex-col justify-center py-6">
-          {phase === 'idle' && !finished && (
+        <main key={`${active?.id ?? 'idle'}-${phase}-${finished}-${showSummary}`} className="flex flex-1 animate-fade-up flex-col justify-center py-6">
+          {phase === 'idle' && !finished && !showSummary && (
             <div className="flex flex-col items-center gap-6 text-center">
               <div className="rounded-2xl bg-white p-4 shadow-[0_0_44px_rgba(88,176,255,0.55)] ring-2 ring-glow/70">
                 <QRCodeSVG value={audienceUrl(eventId)} size={260} marginSize={1} />
               </div>
-              <p className="text-4xl font-bold">Scan to <span className="italic text-gold-400">join</span></p>
+              <p className="text-4xl font-bold">Scan to <span className="text-gold-gradient italic">join</span></p>
               <p className="text-xl text-sky-100">
                 {event.status !== 'live'
                   ? 'This event is not live yet. Set it to Live in the admin page.'
@@ -272,20 +282,35 @@ export default function PresentationPage() {
                     ? 'Add a question in the admin page to begin.'
                     : `${runnable.length} question${runnable.length === 1 ? '' : 's'} ready · each runs for ${DEFAULT_SECONDS} seconds`}
               </p>
+              {hasAnyVotes && (
+                <button onClick={() => setShowSummary(true)} className="inline-flex items-center gap-2 rounded-xl border border-glow/50 bg-white/5 px-5 py-2.5 text-base font-semibold text-sky-100 transition hover:bg-white/10">
+                  <ListChecks className="h-5 w-5" /> View overall status
+                </button>
+              )}
             </div>
           )}
 
-          {phase === 'idle' && finished && (
-            <div className="flex flex-col items-center gap-5 text-center">
-              <PartyPopper className="h-20 w-20 text-gold-400" />
-              <p className="text-5xl font-extrabold">Poll complete — <span className="italic text-gold-400">thank you!</span></p>
-              <p className="text-xl text-sky-100">Export the full results to Excel from the admin page.</p>
-              <div className="mt-2 flex gap-3">
-                <Link to={`/admin/events/${eventId}`} className="btn-primary px-5 py-2.5 text-base">
-                  Open results &amp; export
+          {phase === 'idle' && (finished || showSummary) && (
+            <div className="space-y-8">
+              <div className="flex flex-col items-center gap-3 text-center">
+                {finished && <PartyPopper className="h-14 w-14 text-gold-400" />}
+                <h2 className="text-4xl font-extrabold lg:text-6xl">
+                  {finished ? <>Poll complete — <span className="text-gold-gradient italic">thank you!</span></> : <>Overall <span className="text-gold-gradient italic">status</span></>}
+                </h2>
+                <p className="text-lg text-sky-100">{event.event_name} · results across all questions</p>
+              </div>
+
+              <OverallSummary questions={questions} results={allResults} variant="dark" />
+
+              <div className="flex flex-wrap items-center justify-center gap-3 pb-2">
+                <Link to={`/admin/events/${eventId}`} className="btn-primary px-6 py-3 text-base">
+                  <FileSpreadsheet className="h-5 w-5" /> Open results &amp; export to Excel
                 </Link>
-                <button onClick={() => setFinished(false)} className="flex items-center gap-2 rounded-lg bg-white/10 px-5 py-2.5 font-semibold hover:bg-white/20">
-                  <RotateCcw className="h-4 w-4" /> Start over
+                <button
+                  onClick={() => { setFinished(false); setShowSummary(false); }}
+                  className="inline-flex items-center gap-2 rounded-xl border border-glow/50 bg-white/5 px-6 py-3 text-base font-semibold text-sky-100 transition hover:bg-white/10"
+                >
+                  <RotateCcw className="h-4 w-4" /> {finished ? 'Start over' : 'Back'}
                 </button>
               </div>
             </div>
@@ -299,7 +324,7 @@ export default function PresentationPage() {
                 <ul className="grid gap-4 sm:grid-cols-2">
                   {[...active.answer_options].sort((a, b) => a.display_order - b.display_order).map((o, i) => (
                     <li key={o.id} className="flex items-center gap-4 rounded-2xl border-2 border-gold-400/70 bg-cream-100 px-5 py-4 text-2xl font-bold text-navy-900 shadow-lg shadow-black/25 lg:text-3xl">
-                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gold-500 text-xl font-extrabold text-navy-900">{LETTERS[i]}</span>
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl font-extrabold shadow-md" style={{ background: optionColor(i), color: ON_OPTION }}>{LETTERS[i]}</span>
                       {o.option_text}
                     </li>
                   ))}

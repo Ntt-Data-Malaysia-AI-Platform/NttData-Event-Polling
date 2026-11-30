@@ -5,58 +5,107 @@
 @layer base {
   html {
     -webkit-tap-highlight-color: transparent;
+    scroll-behavior: smooth;
   }
   body {
     @apply min-h-screen text-white antialiased;
-    font-family: Inter, ui-sans-serif, system-ui, 'Segoe UI', Roboto, sans-serif;
+    font-family: 'Inter', ui-sans-serif, system-ui, 'Segoe UI', Roboto, sans-serif;
+    font-feature-settings: 'cv11', 'ss01';
     background-color: #041437;
     background-image:
       radial-gradient(1100px 520px at 85% -8%, rgba(36, 104, 214, 0.55) 0%, rgba(36, 104, 214, 0) 65%),
-      radial-gradient(900px 480px at -10% 105%, rgba(23, 71, 168, 0.4) 0%, rgba(23, 71, 168, 0) 65%),
+      radial-gradient(900px 480px at -10% 105%, rgba(23, 71, 168, 0.45) 0%, rgba(23, 71, 168, 0) 65%),
       linear-gradient(160deg, #0b2a6b 0%, #071c4a 48%, #041437 100%);
     background-attachment: fixed;
   }
+  /* Soft dot grid + two glow orbs behind every page. */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+      radial-gradient(circle at 12% 18%, rgba(88, 176, 255, 0.16), transparent 34%),
+      radial-gradient(circle at 88% 82%, rgba(247, 179, 43, 0.10), transparent 32%),
+      radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1.2px);
+    background-size: auto, auto, 26px 26px;
+    -webkit-mask-image: radial-gradient(ellipse at 50% 30%, #000 25%, transparent 85%);
+    mask-image: radial-gradient(ellipse at 50% 30%, #000 25%, transparent 85%);
+  }
+  h1, h2, h3 {
+    letter-spacing: -0.015em;
+  }
   ::selection {
     background: rgba(249, 189, 59, 0.45);
+  }
+  /* Slim scrollbars that suit the navy theme. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(88, 176, 255, 0.45) transparent;
   }
 }
 
 @layer components {
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition duration-150
       focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 focus-visible:ring-offset-2 focus-visible:ring-offset-navy-900
-      disabled:cursor-not-allowed disabled:opacity-50;
+      active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50;
   }
-  /* Gold primary action, navy text. */
-  .btn-primary { @apply btn bg-gold-500 font-bold text-navy-900 shadow-sm hover:bg-gold-400; }
+  /* Gold primary action with a soft glow. */
+  .btn-primary {
+    @apply btn bg-gradient-to-b from-gold-300 to-gold-500 font-bold text-navy-900
+      shadow-[0_6px_18px_-6px_rgba(247,179,43,0.75),inset_0_1px_0_rgba(255,255,255,0.45)]
+      hover:from-gold-300 hover:to-gold-400 hover:shadow-[0_8px_24px_-6px_rgba(247,179,43,0.9),inset_0_1px_0_rgba(255,255,255,0.5)];
+  }
   /* Light chip: readable on both navy and cream surfaces. */
-  .btn-secondary { @apply btn border border-navy-800/25 bg-white text-navy-900 hover:bg-cream-100; }
+  .btn-secondary {
+    @apply btn border border-navy-800/20 bg-white text-navy-900 shadow-sm hover:border-gold-400 hover:bg-cream-50;
+  }
   .btn-danger { @apply btn bg-red-600 text-white hover:bg-red-700; }
   .btn-ghost { @apply btn text-navy-800 hover:bg-navy-900/10; }
   .btn-sm { @apply px-3 py-1.5 text-xs; }
 
-  /* Cream surface with a gold edge; text inside is navy. */
+  /* Cream surface with a gold edge and a soft top highlight; text inside is navy. */
   .card {
-    @apply rounded-2xl border border-gold-400/70 bg-cream-100 text-navy-900 shadow-lg shadow-black/25;
+    @apply rounded-2xl border border-gold-400/70 bg-gradient-to-b from-cream-50 to-cream-100 text-navy-900
+      shadow-[0_14px_34px_-14px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.9)];
   }
   .input {
-    @apply w-full rounded-lg border border-navy-800/25 bg-white px-3 py-2 text-sm text-navy-900 placeholder-slate-400
+    @apply w-full rounded-lg border border-navy-800/20 bg-white px-3 py-2 text-sm text-navy-900 placeholder-slate-400 shadow-inner shadow-navy-900/5
       focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-400/40;
   }
-  .label { @apply mb-1 block text-sm font-medium text-navy-800; }
+  .label { @apply mb-1 block text-sm font-semibold text-navy-800; }
 
-  /* Navy panel with a glowing sky-blue outline. */
+  /* Navy glass panel with a glowing sky-blue outline. */
   .glow-panel {
-    @apply rounded-3xl border-2 border-glow/70;
-    background: rgba(7, 28, 74, 0.55);
+    @apply rounded-3xl border-2 border-glow/60 backdrop-blur-sm;
+    background: linear-gradient(180deg, rgba(14, 44, 110, 0.62) 0%, rgba(6, 24, 66, 0.6) 100%);
     box-shadow:
-      0 0 0 1px rgba(88, 176, 255, 0.25),
-      0 0 30px rgba(56, 140, 255, 0.35),
-      inset 0 0 28px rgba(56, 140, 255, 0.12);
+      0 0 0 1px rgba(88, 176, 255, 0.22),
+      0 0 36px rgba(56, 140, 255, 0.32),
+      0 24px 60px -24px rgba(0, 0, 0, 0.7),
+      inset 0 1px 0 rgba(255, 255, 255, 0.1),
+      inset 0 0 32px rgba(56, 140, 255, 0.1);
   }
   /* Rounded outlined pill (status chips). */
   .pill {
     @apply inline-flex items-center gap-1.5 rounded-full border-2 border-gold-400 bg-cream-100 px-3 py-0.5 text-xs font-bold text-navy-900;
+  }
+  /* Gold gradient text for highlighted words. */
+  .text-gold-gradient {
+    background-image: linear-gradient(95deg, #ffe7a6 0%, #f9bd3b 55%, #f7a823 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+    /* Italic glyphs overhang their box; without this the clip cuts the last letter. */
+    padding-right: 0.14em;
+    margin-right: -0.14em;
+  }
+  /* Glass stat tile used on dark screens. */
+  .glass-tile {
+    @apply rounded-2xl border border-glow/40 bg-white/[0.06] shadow-[0_0_18px_rgba(88,176,255,0.2)] backdrop-blur;
   }
 }
 
@@ -66,3 +115,33 @@
   100% { transform: scale(1); opacity: 1; }
 }
 .animate-pop { animation: pop 0.5s ease-out both; }
+
+@keyframes fade-up {
+  0% { transform: translateY(14px); opacity: 0; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+.animate-fade-up { animation: fade-up 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+
+@keyframes float-slow {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(24px, -30px, 0) scale(1.08); }
+}
+.animate-float-slow { animation: float-slow 14s ease-in-out infinite; }
+
+/* Light sweep across the winning bar. */
+@keyframes shimmer {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(320%); }
+}
+.shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 35%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  animation: shimmer 2.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up, .animate-float-slow, .animate-pop, .shimmer::after { animation: none; }
+}

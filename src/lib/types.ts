@@ -9,8 +9,12 @@ export interface EventRow {
   event_date: string | null;
   status: EventStatus;
   access_code_required: boolean;
+  /** Attendees must give a name and email (phone optional) before voting. */
+  collect_details: boolean;
   created_at: string;
 }
+
+export const MAX_QUESTIONS = 10;
 
 export interface QuestionRow {
   id: string;

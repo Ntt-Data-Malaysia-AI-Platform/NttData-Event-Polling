@@ -2,21 +2,24 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   Archive, ArrowLeft, BarChart3, Copy, Download, Eye, EyeOff, MonitorPlay, Pencil, Play, Plus, QrCode,
-  RotateCcw, Square, Trash2, Users, Lock, Check, FileSpreadsheet,
+  RotateCcw, Square, Trash2, Users, Lock, Check, FileSpreadsheet, Radio,
 } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { Bar, BarChart, Cell, ResponsiveContainer, XAxis, YAxis, Tooltip } from 'recharts';
 import { supabase, errorMessage } from '../../lib/supabase';
 import { audienceUrl, formatClock, useCountdown, useLiveResults, useServerSkew } from '../../lib/hooks';
 import { downloadCsv, safeFilename } from '../../lib/csv';
-import type { EventRow, QuestionWithOptions, Results } from '../../lib/types';
+import { MAX_QUESTIONS, type EventRow, type QuestionWithOptions, type Results } from '../../lib/types';
 import EventForm from '../../components/EventForm';
 import ExportExcelDialog from '../../components/ExportExcelDialog';
+import OverallSummary from '../../components/OverallSummary';
+import { optionColor } from '../../lib/palette';
 import QuestionForm from '../../components/QuestionForm';
 import { ResultBars } from '../../components/ResultBars';
-import { Badge, BrandBadge, ConfirmDialog, ErrorBanner, Spinner } from '../../components/ui';
+import LiveControl from '../../components/LiveControl';
+import { Badge, ConfirmDialog, ErrorBanner, Spinner } from '../../components/ui';
 
-type Tab = 'questions' | 'share' | 'results';
+type Tab = 'questions' | 'live' | 'share' | 'results';
 type Pending =
   | { kind: 'reset' | 'archive' | 'delete'; q: QuestionWithOptions }
   | { kind: 'archive-event' };
@@ -36,7 +39,7 @@ export default function EventDetailPage() {
 
   const load = useCallback(async () => {
     const [ev, qs] = await Promise.all([
-      supabase.from('events').select('id,event_name,description,event_date,status,access_code_required,created_at').eq('id', eventId).maybeSingle(),
+      supabase.from('events').select('id,event_name,description,event_date,status,access_code_required,collect_details,created_at').eq('id', eventId).maybeSingle(),
       supabase.from('questions').select('*, answer_options(*)').eq('event_id', eventId).order('position').order('created_at'),
     ]);
     if (ev.error || qs.error) setError(errorMessage(ev.error ?? qs.error));
@@ -118,7 +121,6 @@ export default function EventDetailPage() {
       <div className="card flex flex-wrap items-start justify-between gap-4 p-5">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-3">
-            <BrandBadge className="h-8" />
             <h1 className="text-2xl font-bold">{event.event_name}</h1>
             <Badge status={event.status} />
             {event.access_code_required && <Lock className="h-4 w-4 text-slate-400" aria-label="Access code required" />}
@@ -149,9 +151,9 @@ export default function EventDetailPage() {
 
       <ErrorBanner message={error} />
 
-      <div className="flex gap-1 border-b border-glow/30 text-sm font-semibold">
-        {([['questions', 'Questions', BarChart3], ['share', 'QR & share', QrCode], ['results', 'Results', Users]] as const).map(([id, label, Icon]) => (
-          <button key={id} onClick={() => setTab(id)} className={`-mb-px flex items-center gap-2 border-b-2 px-4 py-2.5 ${tab === id ? 'border-gold-500 text-gold-300' : 'border-transparent text-sky-200 hover:text-white'}`}>
+      <div className="flex gap-1 overflow-x-auto border-b border-glow/30 text-sm font-semibold">
+        {([['questions', 'Questions', BarChart3], ['live', 'Live control', Radio], ['share', 'QR & share', QrCode], ['results', 'Results', Users]] as const).map(([id, label, Icon]) => (
+          <button key={id} onClick={() => setTab(id)} className={`-mb-px flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 py-2.5 ${tab === id ? 'border-gold-500 text-gold-300' : 'border-transparent text-sky-200 hover:text-white'}`}>
             <Icon className="h-4 w-4" /> {label}
           </button>
         ))}
@@ -160,7 +162,13 @@ export default function EventDetailPage() {
       {tab === 'questions' && (
         <div className="space-y-4">
           {!live && <div className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">The event is {event.status}. Set it to <strong>Live</strong> so the audience can join and vote.</div>}
-          <button className="btn-primary" onClick={() => setEditingQ('new')}><Plus className="h-4 w-4" /> Add question</button>
+          <div className="flex flex-wrap items-center gap-3">
+            <button className="btn-primary" disabled={questions.length >= MAX_QUESTIONS} onClick={() => setEditingQ('new')}><Plus className="h-4 w-4" /> Add question</button>
+            <span className={`rounded-full border px-3 py-1 text-sm font-bold ${questions.length >= MAX_QUESTIONS ? 'border-gold-400 bg-gold-500/20 text-gold-300' : 'border-glow/40 text-sky-200'}`}>
+              {questions.length}/{MAX_QUESTIONS} questions
+            </span>
+            {questions.length >= MAX_QUESTIONS && <span className="text-sm text-sky-200">Maximum reached. Delete a question to add another.</span>}
+          </div>
           {questions.length === 0 && <div className="card p-8 text-center text-sm text-slate-500">No questions yet.</div>}
           {questions.map((q, i) => (
             <QuestionCard
@@ -175,6 +183,7 @@ export default function EventDetailPage() {
         </div>
       )}
 
+      {tab === 'live' && <LiveControl event={event} questions={questions} reload={load} onOpenResults={() => setTab('results')} />}
       {tab === 'share' && <SharePanel event={event} />}
       {tab === 'results' && <ResultsPanel event={event} questions={questions} />}
 
@@ -268,7 +277,6 @@ function QuestionCard({
 
 function LiveStats({ results }: { results: Results }) {
   const data = results.options.map((o, i) => ({ name: String.fromCharCode(65 + i), label: o.option_text, votes: o.votes, percent: o.percent }));
-  const max = Math.max(0, ...data.map((d) => d.votes));
   return (
     <div className="mt-4 rounded-lg bg-slate-50 p-4">
       <div className="mb-2 flex flex-wrap gap-x-5 text-sm text-slate-600">
@@ -283,7 +291,7 @@ function LiveStats({ results }: { results: Results }) {
             <YAxis type="category" dataKey="name" width={24} tickLine={false} axisLine={false} />
             <Tooltip formatter={(v: number, _n, p) => [`${v} votes (${(p.payload as { percent: number }).percent}%)`, (p.payload as { label: string }).label]} />
             <Bar dataKey="votes" radius={[0, 6, 6, 0]} isAnimationActive>
-              {data.map((d) => <Cell key={d.name} fill={max > 0 && d.votes === max ? '#f7b32b' : '#38b6ff'} />)}
+              {data.map((d, i) => <Cell key={d.name} fill={optionColor(i)} />)}
             </Bar>
           </BarChart>
         </ResponsiveContainer>
@@ -378,6 +386,12 @@ function ResultsPanel({ event, questions }: { event: EventRow; questions: Questi
   return (
     <div className="space-y-4">
       <ErrorBanner message={error} />
+      {questions.length > 0 && (
+        <div>
+          <h2 className="mb-2 text-sm font-bold uppercase tracking-widest text-gold-300">Overall status</h2>
+          <OverallSummary questions={questions} results={data} variant="light" showQuestions={false} />
+        </div>
+      )}
       <div className="flex items-center justify-between">
         <p className="text-sm text-sky-200">Percentages are the share of voters on each question who picked an option.</p>
         <div className="flex gap-2">

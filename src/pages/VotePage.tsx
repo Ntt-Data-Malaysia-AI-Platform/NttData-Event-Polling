@@ -1,21 +1,24 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useParams } from 'react-router-dom';
-import { CheckCircle2, Clock, KeyRound, Lock, Radio } from 'lucide-react';
+import { CheckCircle2, Clock, KeyRound, Lock, Radio, ShieldCheck } from 'lucide-react';
 import { errorCode, errorMessage, supabase } from '../lib/supabase';
 import { getParticipantToken } from '../lib/token';
+import { ON_OPTION, optionColor } from '../lib/palette';
 import { formatClock, useCountdown } from '../lib/hooks';
 import type { AudienceState } from '../lib/types';
 import { ResultBars } from '../components/ResultBars';
-import { BrandBadge, ErrorBanner, FullPageSpinner, Logo, Spinner } from '../components/ui';
+import { BrandLockup, ErrorBanner, FullPageSpinner, Spinner } from '../components/ui';
 
-type Phase = 'loading' | 'fatal' | 'code' | 'waiting' | 'ready';
+type Phase = 'loading' | 'fatal' | 'join' | 'waiting' | 'ready';
+
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const PHONE_RE = /^[-0-9+() ]{6,20}$/;
 
 function Shell({ title, children }: { title?: string; children: React.ReactNode }) {
   return (
     <div className="mx-auto flex min-h-screen max-w-lg flex-col px-4 pb-10 pt-5">
-      <div className="mb-5 flex items-center justify-between gap-3">
-        <Logo light />
-        <BrandBadge className="h-7" />
+      <div className="mb-5 flex items-center">
+        <BrandLockup />
       </div>
       <div className="glow-panel p-4 sm:p-5">
         {title && <h1 className="mb-1 text-xl font-bold text-white">{title}</h1>}
@@ -32,7 +35,11 @@ export default function VotePage() {
   const [eventName, setEventName] = useState('');
   const [fatal, setFatal] = useState('');
   const [state, setState] = useState<AudienceState | null>(null);
+  const [pub, setPub] = useState<{ access_code_required: boolean; collect_details: boolean } | null>(null);
   const [code, setCode] = useState('');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const [codeError, setCodeError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
@@ -44,7 +51,7 @@ export default function VotePage() {
   const refresh = useCallback(async () => {
     const { data, error } = await supabase.rpc('get_audience_state', { p_event_id: eventId, p_token: token });
     if (error) {
-      if (errorCode(error) === 'not_joined') setPhase('code');
+      if (errorCode(error) === 'not_joined') setPhase('join');
       return;
     }
     const s = data as AudienceState;
@@ -55,16 +62,28 @@ export default function VotePage() {
   }, [eventId, token]);
 
   const join = useCallback(
-    async (accessCode: string | null) => {
-      const { error } = await supabase.rpc('join_event', { p_event_id: eventId, p_token: token, p_access_code: accessCode });
+    async (form?: { code: string; name: string; email: string; phone: string }) => {
+      const { error } = await supabase.rpc('join_event', {
+        p_event_id: eventId,
+        p_token: token,
+        p_access_code: form?.code || null,
+        p_name: form?.name || null,
+        p_email: form?.email || null,
+        p_phone: form?.phone || null,
+      });
       if (!error) {
         await refresh();
         return null;
       }
       const c = errorCode(error);
-      if (c === 'invalid_access_code') {
-        setPhase('code');
-        return accessCode ? errorMessage(error) : null;
+      if (c === 'details_required') {
+        setPhase('join');
+        return null;
+      }
+      if (c === 'invalid_access_code' || c === 'invalid_name' || c === 'invalid_email' || c === 'invalid_phone') {
+        setPhase('join');
+        // Only show a message once the person has actually submitted the form.
+        return form ? errorMessage(error) : null;
       }
       if (c === 'event_not_live') {
         setPhase('waiting');
@@ -91,8 +110,10 @@ export default function VotePage() {
         setFatal(errorMessage(error));
         return setPhase('fatal');
       }
-      setEventName((data as { event_name: string }).event_name);
-      await join(null);
+      const ev = data as { event_name: string; access_code_required: boolean; collect_details: boolean };
+      setEventName(ev.event_name);
+      setPub({ access_code_required: ev.access_code_required, collect_details: ev.collect_details });
+      await join();
     })();
     return () => {
       cancelled = true;
@@ -103,7 +124,7 @@ export default function VotePage() {
   useEffect(() => {
     if (phase !== 'ready' && phase !== 'waiting') return;
     const id = window.setInterval(() => {
-      if (phase === 'waiting') void join(null);
+      if (phase === 'waiting') void join();
       else void refresh();
     }, 3000);
     return () => window.clearInterval(id);
@@ -122,11 +143,18 @@ export default function VotePage() {
     }
   }, [q?.id]);
 
-  async function submitCode(e: FormEvent) {
+  async function submitJoin(e: FormEvent) {
     e.preventDefault();
-    setBusy(true);
     setCodeError(null);
-    const msg = await join(code);
+    const f = { code: code.trim(), name: name.trim(), email: email.trim(), phone: phone.trim() };
+    if (pub?.collect_details) {
+      if (f.name.length < 2) return setCodeError('Please enter your full name.');
+      if (!EMAIL_RE.test(f.email)) return setCodeError('Please enter a valid email address.');
+      if (f.phone && !PHONE_RE.test(f.phone)) return setCodeError('Phone number can only contain digits, spaces, + - ( ) and be 6–20 characters.');
+    }
+    if (pub?.access_code_required && !f.code) return setCodeError('Please enter the event access code.');
+    setBusy(true);
+    const msg = await join(f);
     setBusy(false);
     if (msg) setCodeError(msg);
   }
@@ -169,24 +197,61 @@ export default function VotePage() {
     );
   }
 
-  if (phase === 'code') {
+  if (phase === 'join') {
+    const askDetails = pub?.collect_details ?? false;
+    const askCode = pub?.access_code_required ?? true;
     return (
       <Shell title={eventName}>
-        <form onSubmit={submitCode} className="card mt-4 space-y-4 p-6">
-          <div className="flex items-center gap-2 text-brand-700"><KeyRound className="h-5 w-5" /> <span className="font-semibold">Enter the event access code</span></div>
+        <form onSubmit={submitJoin} className="card mt-4 space-y-4 p-5" noValidate>
+          <div className="flex items-center gap-2 text-brand-700">
+            <KeyRound className="h-5 w-5" />
+            <span className="font-bold">{askDetails ? 'Tell us who you are to join' : 'Enter the event access code'}</span>
+          </div>
           <ErrorBanner message={codeError} />
-          <input
-            className="input py-3 text-center text-lg tracking-widest"
-            autoFocus
-            autoComplete="off"
-            autoCapitalize="characters"
-            aria-label="Access code"
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-          />
-          <button className="btn-primary w-full py-3 text-base" disabled={busy || !code.trim()}>
+
+          {askDetails && (
+            <>
+              <div>
+                <label className="label" htmlFor="j-name">Full name <span className="text-red-600">*</span></label>
+                <input id="j-name" className="input py-3 text-base" autoComplete="name" autoFocus maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
+              </div>
+              <div>
+                <label className="label" htmlFor="j-email">Email address <span className="text-red-600">*</span></label>
+                <input id="j-email" type="email" inputMode="email" className="input py-3 text-base" autoComplete="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} />
+              </div>
+              <div>
+                <label className="label" htmlFor="j-phone">Phone number <span className="font-normal text-slate-500">(optional)</span></label>
+                <input id="j-phone" type="tel" inputMode="tel" className="input py-3 text-base" autoComplete="tel" maxLength={20} value={phone} onChange={(e) => setPhone(e.target.value)} />
+              </div>
+            </>
+          )}
+
+          {askCode && (
+            <div>
+              {askDetails && <label className="label" htmlFor="j-code">Event access code <span className="text-red-600">*</span></label>}
+              <input
+                id="j-code"
+                className="input py-3 text-center text-lg tracking-widest"
+                autoFocus={!askDetails}
+                autoComplete="off"
+                autoCapitalize="characters"
+                aria-label="Access code"
+                placeholder={askDetails ? '' : 'Access code'}
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+              />
+            </div>
+          )}
+
+          <button className="btn-primary w-full py-3 text-base" disabled={busy}>
             {busy && <Spinner className="h-4 w-4" />} Join event
           </button>
+          {askDetails && (
+            <p className="flex items-start gap-2 text-xs text-navy-800/70">
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
+              Your details are shared only with the event organizers.
+            </p>
+          )}
         </form>
       </Shell>
     );
@@ -280,7 +345,10 @@ export default function VotePage() {
                       : 'border-gold-400/60 bg-cream-100 text-navy-900 hover:border-gold-500'
                   }`}
                 >
-                  <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${on ? 'bg-navy-900 text-gold-400' : 'bg-gold-500 text-navy-900'}`}>
+                  <span
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-extrabold shadow-sm"
+                    style={on ? { background: '#071c4a', color: optionColor(i) } : { background: optionColor(i), color: ON_OPTION }}
+                  >
                     {String.fromCharCode(65 + i)}
                   </span>
                   <span className="flex-1">{o.option_text}</span>

@@ -1,5 +1,6 @@
 import type { EventRow, QuestionWithOptions, Results } from './types';
 import { safeFilename } from './csv';
+import type { AnswerMap, Attendee } from './attendees';
 
 export type ColumnKey =
   | 'event' | 'date' | 'number' | 'question' | 'type' | 'letter' | 'option'
@@ -35,6 +36,8 @@ interface Options {
   selectedQuestionIds: string[];
   columns: ColumnKey[];
   layout: Layout;
+  /** When given, an "Attendees" sheet (name, email, phone, ...) is added. */
+  attendees?: { list: Attendee[]; answers?: AnswerMap };
 }
 
 type Cell = string | number | null;
@@ -167,6 +170,7 @@ export async function exportResultsXlsx(opts: Options): Promise<void> {
     ['Event date', event.event_date ?? ''],
     ['Status', event.status],
     ['Participants joined', joined],
+    ['Attendee details sheet', opts.attendees ? `Included (${opts.attendees.list.length} attendees)` : 'Not included'],
     ['Questions exported', chosen.length],
     ['Exported at', new Date().toLocaleString()],
     ['Note', 'Percent = votes ÷ voters on that question. For multiple-choice questions percentages can add up to more than 100%.'],
@@ -175,6 +179,43 @@ export async function exportResultsXlsx(opts: Options): Promise<void> {
   sum.getColumn(1).width = 22;
   sum.getColumn(2).width = 70;
   sum.getColumn(2).alignment = { wrapText: true, horizontal: 'left', vertical: 'top' };
+
+  // ---- Attendees sheet (optional) ----
+  if (opts.attendees) {
+    const { list, answers } = opts.attendees;
+    const att = wb.addWorksheet('Attendees', { views: [{ state: 'frozen', ySplit: 1 }] });
+    const optionText = new Map<string, string>();
+    questions.forEach((q) => q.answer_options.forEach((o) => optionText.set(o.id, o.option_text)));
+    const head2 = ['#', 'Name', 'Email', 'Phone', 'Joined at', 'Questions answered'];
+    if (answers) chosen.forEach(({ n }) => head2.push(`Q${n} answer`));
+    att.addRow(head2);
+    list.forEach((p, i) => {
+      const mine = answers?.[p.id] ?? {};
+      const answered = chosen.filter(({ q }) => (mine[q.id]?.length ?? 0) > 0).length;
+      const row: Cell[] = [i + 1, p.name ?? '', p.email ?? '', p.phone ?? '', new Date(p.joinedAt).toLocaleString(), answered];
+      if (answers) {
+        chosen.forEach(({ q }) => {
+          const picked = (mine[q.id] ?? []).map((id) => optionText.get(id) ?? '').filter(Boolean);
+          const order = q.answer_options.map((o) => o.option_text);
+          picked.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+          row.push(picked.join('; '));
+        });
+      }
+      att.addRow(row);
+    });
+    const h2 = att.getRow(1);
+    h2.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    h2.alignment = { vertical: 'middle', wrapText: true };
+    h2.height = 22;
+    h2.eachCell((c) => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: INDIGO } }; });
+    head2.forEach((h, i) => {
+      const longest = Math.max(h.length, ...list.slice(0, 500).map((p, idx) => String([idx + 1, p.name, p.email, p.phone][i] ?? '').length));
+      att.getColumn(i + 1).width = Math.min(48, Math.max(10, longest + 3));
+    });
+    // Keep phone numbers as text so a leading "+" or zero is not lost.
+    att.getColumn(4).numFmt = '@';
+    if (list.length) att.autoFilter = { from: { row: 1, column: 1 }, to: { row: list.length + 1, column: head2.length } };
+  }
 
   const buf = await wb.xlsx.writeBuffer();
   const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });

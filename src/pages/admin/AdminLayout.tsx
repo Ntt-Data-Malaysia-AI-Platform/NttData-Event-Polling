@@ -1,7 +1,7 @@
 import { Link, Navigate, Outlet } from 'react-router-dom';
 import { LogOut } from 'lucide-react';
 import { useAuth } from '../../lib/auth';
-import { BrandBadge, FullPageSpinner, Logo } from '../../components/ui';
+import { BrandLockup, FullPageSpinner } from '../../components/ui';
 
 export default function AdminLayout() {
   const { session, isAdmin, loading, signOut } = useAuth();
@@ -12,7 +12,7 @@ export default function AdminLayout() {
   if (!isAdmin) {
     return (
       <div className="mx-auto max-w-lg p-6">
-        <Logo light />
+        <BrandLockup />
         <div className="card mt-6 p-6">
           <h1 className="text-lg font-bold">Administrator access required</h1>
           <p className="mt-2 text-sm text-navy-800">
@@ -31,11 +31,10 @@ export default function AdminLayout() {
     <div className="min-h-screen">
       <header className="border-b border-glow/25 bg-navy-950/60 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
-          <Link to="/admin" className="flex items-center gap-3">
-            <Logo light />
+          <Link to="/admin" aria-label="LivePulse home">
+            <BrandLockup />
           </Link>
           <div className="flex items-center gap-3">
-            <BrandBadge className="hidden h-7 sm:block" />
             <span className="hidden text-sm text-sky-200 md:inline">{session.user.email}</span>
             <button className="btn-secondary btn-sm" onClick={() => void signOut()}>
               <LogOut className="h-4 w-4" /> Sign out
