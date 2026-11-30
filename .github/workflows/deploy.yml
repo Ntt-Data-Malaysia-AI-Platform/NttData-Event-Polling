@@ -23,6 +23,15 @@ jobs:
         with:
           node-version: 20
           cache: npm
+      - name: Check Supabase settings are configured
+        env:
+          SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          SUPABASE_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_KEY" ]; then
+            echo "::error title=Missing Supabase variables::Add repository variables VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY under Settings > Secrets and variables > Actions > Variables, then re-run this workflow."
+            exit 1
+          fi
       - run: npm ci
       - run: npm run build
         env:
