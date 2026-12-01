@@ -16,7 +16,7 @@ Hash routing (`#/…`) is used so deep links work on GitHub Pages without server
 
 ### 1. Supabase
 1. Create a free project at supabase.com.
-2. **SQL Editor** → run, in order: [`20260101000000_livepulse_init.sql`](supabase/migrations/20260101000000_livepulse_init.sql), [`20260102000000_run_flow.sql`](supabase/migrations/20260102000000_run_flow.sql) (guided timer/results flow), [`20260103000000_attendees_and_limits.sql`](supabase/migrations/20260103000000_attendees_and_limits.sql) (attendee name/email/phone and the 10-question limit) and [`20260104000000_completion_state.sql`](supabase/migrations/20260104000000_completion_state.sql) (powers the "you have completed all questions" screen).
+2. **SQL Editor** → run, in order: [`20260101000000_livepulse_init.sql`](supabase/migrations/20260101000000_livepulse_init.sql), [`20260102000000_run_flow.sql`](supabase/migrations/20260102000000_run_flow.sql) (guided timer/results flow), [`20260103000000_attendees_and_limits.sql`](supabase/migrations/20260103000000_attendees_and_limits.sql) (attendee name/email/phone and the 10-question limit) , [`20260104000000_completion_state.sql`](supabase/migrations/20260104000000_completion_state.sql) (powers the "you have completed all questions" screen) and [`20260105000000_question_order.sql`](supabase/migrations/20260105000000_question_order.sql) (new questions always append in order, even when several are saved at once).
 3. **Authentication → Providers**: keep Email enabled; turn **off** "Allow new users to sign up" (admins are invited by you).
 4. **Authentication → Users → Add user** to create your admin account.
 5. Promote it to admin (SQL Editor):
@@ -44,7 +44,7 @@ npm run dev
 1. **New event** → set status **Live** (add an optional access code; it's stored hashed, so note it down).
 2. Add questions (single or multiple choice), **up to 10 per event**. Each question has a voting timer — **30 seconds by default**, editable per question.
    - By default attendees must give their **name and email** (phone is optional) before they can vote. Untick *Ask attendees for their details* in the event form for fully anonymous voting. An email can join an event only once; joining again with the same email on another phone re-attaches to the same person, so they cannot vote twice.
-   - Organizers can export the attendee list (and optionally each person's answers) as an extra Excel sheet.
+   - The Excel export can add a **Submissions** sheet (one row per person per question: name, email, phone, question, answer, submitted at) and an **Attendees** sheet (one row per person).
    - The admin **Questions** tab starts with a *Default attendee details* block (1 Name, 2 Email address, 3 Phone number — optional) with an on/off switch.
    - After an attendee submits the **last** question their phone shows a celebration screen: "You're all done, <first name>!", a thank-you note and a recap of their own answers.
 3. **QR & share** tab → show/download the QR code.

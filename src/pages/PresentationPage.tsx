@@ -320,7 +320,8 @@ export default function PresentationPage() {
             <div className="grid items-center gap-10 lg:grid-cols-[1fr_auto] lg:gap-16">
               <section>
                 <p className="mb-3 text-xl font-bold uppercase tracking-widest text-gold-300 lg:text-2xl">Question {number}</p>
-                <h2 className="mb-10 text-4xl font-extrabold leading-tight lg:text-6xl">{active.question_text}</h2>
+                <h2 className={`${active.description ? 'mb-3' : 'mb-10'} text-4xl font-extrabold leading-tight lg:text-6xl`}>{active.question_text}</h2>
+                {active.description && <p className="mb-9 text-xl text-sky-100 lg:text-2xl">{active.description}</p>}
                 <ul className="grid gap-4 sm:grid-cols-2">
                   {[...active.answer_options].sort((a, b) => a.display_order - b.display_order).map((o, i) => (
                     <li key={o.id} className="flex items-center gap-4 rounded-2xl border-2 border-gold-400/70 bg-cream-100 px-5 py-4 text-2xl font-bold text-navy-900 shadow-lg shadow-black/25 lg:text-3xl">
@@ -345,7 +346,8 @@ export default function PresentationPage() {
           {active && phase === 'results' && results && (
             <div>
               <p className="mb-2 text-xl font-bold uppercase tracking-widest text-gold-300 lg:text-2xl">Question {number} · Results</p>
-              <h2 className="mb-8 text-3xl font-extrabold leading-tight lg:text-5xl">{active.question_text}</h2>
+              <h2 className={`${active.description ? 'mb-2' : 'mb-8'} text-3xl font-extrabold leading-tight lg:text-5xl`}>{active.question_text}</h2>
+              {active.description && <p className="mb-7 text-lg text-sky-100 lg:text-xl">{active.description}</p>}
               <div className="grid items-center gap-10 lg:grid-cols-[1.4fr_1fr] lg:gap-16">
                 <section>
                   <ResultBars results={results} size="xl" dark />

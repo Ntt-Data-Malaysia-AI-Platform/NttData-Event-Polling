@@ -113,6 +113,7 @@ export default function LiveControl({
         <div className="card p-6">
           <p className="text-sm font-bold uppercase tracking-widest text-gold-700">Question {number} · voting</p>
           <h3 className="mt-1 text-2xl font-extrabold leading-snug">{active.question_text}</h3>
+          {active.description && <p className="mt-1 text-sm text-navy-800/80">{active.description}</p>}
 
           <div className="mt-5 flex flex-wrap items-center gap-6">
             <div className="text-center">
@@ -149,7 +150,9 @@ export default function LiveControl({
       {active && phase === 'results' && (
         <div className="card p-6">
           <p className="text-sm font-bold uppercase tracking-widest text-gold-700">Question {number} · results</p>
-          <h3 className="mt-1 mb-4 text-2xl font-extrabold leading-snug">{active.question_text}</h3>
+          <h3 className="mt-1 text-2xl font-extrabold leading-snug">{active.question_text}</h3>
+          {active.description && <p className="mt-1 text-sm text-navy-800/80">{active.description}</p>}
+          <div className="mb-4" />
           {results ? <ResultBars results={results} /> : <Spinner className="h-6 w-6 text-brand-600" />}
           {results && (
             <p className="mt-4 text-sm text-navy-800/80">

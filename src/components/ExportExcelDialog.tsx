@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { FileSpreadsheet } from 'lucide-react';
 import type { EventRow, QuestionWithOptions, Results } from '../lib/types';
 import { COLUMN_DEFS, DEFAULT_COLUMNS, exportResultsXlsx, type ColumnKey, type Layout } from '../lib/excel';
-import { fetchAnswers, fetchAttendees } from '../lib/attendees';
+import { fetchAttendees, fetchVotes } from '../lib/attendees';
 import { ErrorBanner, Modal, Spinner } from './ui';
 
 export default function ExportExcelDialog({
@@ -19,6 +19,7 @@ export default function ExportExcelDialog({
   const [selectedQ, setSelectedQ] = useState<string[]>(questions.filter((q) => q.status !== 'archived').map((q) => q.id));
   const [columns, setColumns] = useState<ColumnKey[]>(DEFAULT_COLUMNS);
   const [layout, setLayout] = useState<Layout>('rows');
+  const [withSubmissions, setWithSubmissions] = useState(event.collect_details);
   const [withAttendees, setWithAttendees] = useState(event.collect_details);
   const [withAnswers, setWithAnswers] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -32,10 +33,17 @@ export default function ExportExcelDialog({
     setBusy(true);
     setError(null);
     try {
-      const attendees = withAttendees
-        ? { list: await fetchAttendees(event.id), answers: withAnswers ? await fetchAnswers(event.id) : undefined }
+      const wantPeople = withSubmissions || withAttendees;
+      const people = wantPeople
+        ? {
+            list: await fetchAttendees(event.id),
+            votes: withSubmissions || withAnswers ? await fetchVotes(event.id) : [],
+            attendeesSheet: withAttendees,
+            answerColumns: withAttendees && withAnswers,
+            submissionsSheet: withSubmissions,
+          }
         : undefined;
-      await exportResultsXlsx({ event, questions, results, selectedQuestionIds: selectedQ, columns, layout, attendees });
+      await exportResultsXlsx({ event, questions, results, selectedQuestionIds: selectedQ, columns, layout, people });
       onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Export failed.');
@@ -108,10 +116,14 @@ export default function ExportExcelDialog({
         </section>
 
         <section className="rounded-xl border border-gold-400/60 bg-white p-3">
-          <h3 className="mb-2 text-sm font-semibold">Attendees</h3>
+          <h3 className="mb-2 text-sm font-semibold">Who submitted</h3>
           <label className="flex cursor-pointer items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-1" checked={withSubmissions} onChange={(e) => setWithSubmissions(e.target.checked)} />
+            <span>Add a <strong>Submissions</strong> sheet <span className="text-slate-500">(one row per person per question: name, email, phone, the question, their answer and when they submitted)</span></span>
+          </label>
+          <label className="mt-2 flex cursor-pointer items-start gap-2 text-sm">
             <input type="checkbox" className="mt-1" checked={withAttendees} onChange={(e) => { setWithAttendees(e.target.checked); if (!e.target.checked) setWithAnswers(false); }} />
-            <span>Add an <strong>Attendees</strong> sheet <span className="text-slate-500">(name, email, phone, joined at, questions answered)</span></span>
+            <span>Add an <strong>Attendees</strong> sheet <span className="text-slate-500">(one row per person: name, email, phone, joined at, questions answered)</span></span>
           </label>
           <label className={`mt-2 flex items-start gap-2 pl-6 text-sm ${withAttendees ? 'cursor-pointer' : 'opacity-40'}`}>
             <input type="checkbox" className="mt-1" disabled={!withAttendees} checked={withAnswers} onChange={(e) => setWithAnswers(e.target.checked)} />
